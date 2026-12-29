@@ -1,3 +1,4 @@
+import { getVercelOidcToken } from "@vercel/oidc";
 import OpenAI from "openai";
 import { zodTextFormat } from "openai/helpers/zod";
 import { meetingSchema, type Meeting } from "./meeting";
@@ -25,11 +26,10 @@ export class SummarizeError extends Error {
 export async function summarize(transcript: string, signal?: AbortSignal): Promise<Meeting> {
   let response: OpenAI.Responses.Response;
   try {
-    // Ключ берётся из OPENAI_API_KEY. SDK сам повторяет запрос при временных сбоях.
-    const client = new OpenAI({ timeout: 90_000, maxRetries: 1 });
+    const { client, model } = await connect();
     response = await client.responses.create(
       {
-        model: MODEL,
+        model,
         instructions: SYSTEM,
         input: `<transcript>\n${transcript}\n</transcript>`,
         text: { format: zodTextFormat(meetingSchema, "meeting") },
@@ -64,6 +64,19 @@ export async function summarize(transcript: string, signal?: AbortSignal): Promi
       // Показываем только цитаты, которые действительно есть в тексте.
       quote: findQuote(transcript, task.quote) ? task.quote : "",
     })),
+  };
+}
+
+/**
+ * С ключом OPENAI_API_KEY запрос идёт прямо в OpenAI. Без ключа — через Vercel AI Gateway:
+ * на Vercel приложение подтверждает себя временным токеном, и хранить ключ не нужно.
+ */
+async function connect() {
+  const options = { timeout: 90_000, maxRetries: 1 }; // SDK сам повторяет запрос при временных сбоях
+  if (process.env.OPENAI_API_KEY) return { client: new OpenAI(options), model: MODEL };
+  return {
+    client: new OpenAI({ ...options, apiKey: await getVercelOidcToken(), baseURL: "https://ai-gateway.vercel.sh/v1" }),
+    model: `openai/${MODEL}`,
   };
 }
 
