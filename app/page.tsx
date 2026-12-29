@@ -1,3 +1,4 @@
+import { History } from "./components/History";
 import { Workspace } from "./components/Workspace";
 
 export default function Page() {
@@ -8,6 +9,7 @@ export default function Page() {
         <p>Вставьте расшифровку встречи и получите краткое резюме и задачи. Имена и сроки — только те, что прозвучали.</p>
       </header>
       <Workspace />
+      <History />
     </main>
   );
 }

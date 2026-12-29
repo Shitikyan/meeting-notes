@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { checkTranscript, type ApiError, type Meeting, type Task } from "@/lib/meeting";
+import { addToHistory } from "@/lib/history";
 import { findQuote } from "@/lib/quote";
 import { toLink } from "@/lib/share";
 import { EXAMPLES } from "./examples";
@@ -60,7 +61,9 @@ export function Workspace() {
     setState({ status: "loading" });
     try {
       const meeting = await requestSummary(text, controller.signal);
-      setState({ status: "done", meeting, link: await toLink(meeting), source: text });
+      const link = await toLink(meeting);
+      setState({ status: "done", meeting, link, source: text });
+      addToHistory({ link, title: meeting.title, taskCount: meeting.tasks.length, createdAt: Date.now() });
     } catch (error) {
       if (controller.signal.aborted) setState({ status: "idle" });
       else setState({ status: "error", message: error instanceof Error ? error.message : String(error) });

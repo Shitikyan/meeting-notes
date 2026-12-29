@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import type { Meeting } from "@/lib/meeting";
 import { fromHash } from "@/lib/share";
 import { CopyButton } from "./CopyButton";
+import { History } from "./History";
 import { Result } from "./Result";
 
 type Shared = { url: string; meeting: Meeting | null };
@@ -48,6 +49,7 @@ export function SharedMeeting() {
           )}
         </div>
       </div>
+      <History current={`${location.pathname}${new URL(url).hash}`} />
     </>
   );
 }
