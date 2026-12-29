@@ -1,17 +1,18 @@
 "use client";
 
 import { useState } from "react";
-import type { Meeting, Task } from "@/lib/meeting";
+import type { Meeting } from "@/lib/meeting";
 
 type Props = {
   meeting: Meeting;
   /** Номер задачи, источник которой сейчас выделен в тексте. */
   active: number | null;
-  canShowSource: (task: Task) => boolean;
+  /** Места в тексте, откуда взяты задачи. */
+  sources: ([number, number] | null)[];
   onToggleSource: (index: number) => void;
 };
 
-export function Result({ meeting, active, canShowSource, onToggleSource }: Props) {
+export function Result({ meeting, active, sources, onToggleSource }: Props) {
   const { summary, tasks } = meeting;
   return (
     <>
@@ -50,10 +51,10 @@ export function Result({ meeting, active, canShowSource, onToggleSource }: Props
                     )}
                   </dl>
                 )}
-                {canShowSource(task) && (
+                {sources[index] && (
                   <button
                     type="button"
-                    className="link"
+                    className="link source"
                     aria-pressed={active === index}
                     onClick={() => onToggleSource(index)}
                   >
@@ -81,7 +82,7 @@ function CopyButton({ text }: { text: string }) {
     setTimeout(() => setLabel("Скопировать итоги"), 2000);
   }
   return (
-    <button type="button" className="link" onClick={copy} aria-live="polite">
+    <button type="button" className="copy" onClick={copy} aria-live="polite">
       {label}
     </button>
   );

@@ -3,10 +3,10 @@ import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { MAX_CHARS } from "@/lib/meeting";
 import { POST } from "./route";
 
-/** Вместо Claude отвечает локальный сервер, поэтому настоящий SDK проверяется без ключа и расходов. */
+/** Вместо OpenAI отвечает локальный сервер, поэтому настоящий SDK проверяется без ключа и расходов. */
 let server: Server;
 let reply: { status: number; body: unknown };
-let sent: { model: string; messages: { content: string }[] }[] = [];
+let sent: { input: string; store: boolean }[] = [];
 
 beforeAll(async () => {
   vi.spyOn(console, "error").mockImplementation(() => {});
@@ -21,8 +21,8 @@ beforeAll(async () => {
   });
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
   const { port } = server.address() as { port: number };
-  vi.stubEnv("ANTHROPIC_BASE_URL", `http://127.0.0.1:${port}`);
-  vi.stubEnv("ANTHROPIC_API_KEY", "test");
+  vi.stubEnv("OPENAI_BASE_URL", `http://127.0.0.1:${port}`);
+  vi.stubEnv("OPENAI_API_KEY", "test");
 });
 afterAll(() => void server.close());
 beforeEach(() => void (sent = []));
@@ -37,19 +37,19 @@ const post = (body: unknown, ip = `10.0.0.${visitor++}`) =>
     }),
   );
 
-const answer = (output: unknown, stop_reason = "end_turn") => ({
+const respond = (content: unknown, status = "completed") => ({
   status: 200,
   body: {
-    id: "msg_1",
-    type: "message",
-    role: "assistant",
-    model: "claude-opus-5-6",
-    content: [{ type: "text", text: JSON.stringify(output) }],
-    stop_reason,
-    stop_sequence: null,
-    usage: { input_tokens: 1, output_tokens: 1 },
+    id: "resp_1",
+    object: "response",
+    status,
+    incomplete_details: status === "incomplete" ? { reason: "max_output_tokens" } : null,
+    output: [{ id: "msg_1", type: "message", role: "assistant", status, content: [content] }],
   },
 });
+const answer = (output: unknown, status?: string) =>
+  respond({ type: "output_text", text: JSON.stringify(output), annotations: [] }, status);
+const failure = (status: number, code: string) => ({ status, body: { error: { message: "secret", type: code, code } } });
 
 const transcript = "Договорились выпустить первую версию в пятницу. Аня подготовит макет, Борис проверит форму.";
 
@@ -71,7 +71,8 @@ test("возвращает резюме и задачи, а выдуманную
       { title: "Проверить форму", owner: null, deadline: null, quote: "" },
     ],
   });
-  expect(sent[0].messages[0].content).toContain(transcript);
+  expect(sent[0].input).toContain(transcript);
+  expect(sent[0].store).toBe(false);
 });
 
 test("не обращается к модели, если текст пустой, слишком длинный или запрос испорчен", async () => {
@@ -89,12 +90,14 @@ test("объясняет, если в тексте нет встречи", async
 });
 
 test.each([
-  ["ошибка сервера модели", { status: 500, body: { type: "error", error: { type: "api_error", message: "secret" } } }, 502],
-  ["неверный ключ", { status: 401, body: { type: "error", error: { type: "authentication_error", message: "secret" } } }, 502],
-  ["перегрузка", { status: 529, body: { type: "error", error: { type: "overloaded_error", message: "secret" } } }, 503],
-  ["отказ модели", answer({}, "refusal"), 422],
-  ["оборванный ответ", answer({}, "max_tokens"), 502],
-  ["ответ не по схеме", answer({}, "schema_enforcement_failed"), 502],
+  ["ошибка сервера модели", failure(500, "server_error"), 502],
+  ["неверный ключ", failure(401, "invalid_api_key"), 502],
+  ["закончились деньги на счёте", failure(429, "insufficient_quota"), 502],
+  ["слишком много запросов", failure(429, "rate_limit_exceeded"), 503],
+  ["перегрузка", failure(503, "overloaded"), 503],
+  ["отказ модели", respond({ type: "refusal", refusal: "secret" }), 422],
+  ["оборванный ответ", answer({}, "incomplete"), 502],
+  ["ответ не по схеме", answer({ summary: 1 }), 502],
 ])("понятное сообщение и без внутренних деталей: %s", async (_name, modelReply, status) => {
   reply = modelReply;
   const response = await post({ transcript });

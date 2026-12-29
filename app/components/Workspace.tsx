@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { checkTranscript, type ApiError, type Meeting, type Task } from "@/lib/meeting";
 import { findQuote } from "@/lib/quote";
 import { EXAMPLE } from "./example";
 import { Result } from "./Result";
 import { TranscriptField } from "./TranscriptField";
+import { Wave } from "./Wave";
 
 type State =
   | { status: "idle" }
@@ -13,6 +14,7 @@ type State =
   | { status: "error"; message: string }
   | { status: "done"; meeting: Meeting; source: string };
 
+const NO_TASKS: Task[] = [];
 const CLIENT_TIMEOUT_MS = 200_000;
 
 export function Workspace() {
@@ -24,7 +26,10 @@ export function Workspace() {
   const output = useRef<HTMLDivElement>(null);
 
   const loading = state.status === "loading";
-  const activeTask = state.status === "done" && active !== null ? state.meeting.tasks[active] : null;
+  const tasks = state.status === "done" ? state.meeting.tasks : NO_TASKS;
+  /** Где в тексте находится источник каждой задачи. null, если фразу изменили или удалили. */
+  const sources = useMemo(() => tasks.map((task) => findQuote(text, task.quote)), [tasks, text]);
+  const highlight = active === null ? null : sources[active];
 
   // На телефоне результат ниже поля: показываем его, как только началась обработка.
   useEffect(() => {
@@ -56,9 +61,9 @@ export function Workspace() {
   }
 
   return (
-    <div className="workspace">
+    <div className="stage" data-open={state.status === "idle" ? undefined : ""}>
       <form
-        className="input"
+        className="card talk"
         noValidate
         onSubmit={(event) => {
           event.preventDefault();
@@ -75,12 +80,13 @@ export function Workspace() {
             </button>
           )}
         </div>
+        <Wave text={text} sources={sources} active={highlight} playing={loading} />
         <TranscriptField
           value={text}
           onChange={edit}
           onSubmit={submit}
           error={inputError}
-          highlight={activeTask ? findQuote(text, activeTask.quote) : null}
+          highlight={highlight}
         />
         {inputError && (
           <p id="transcript-error" className="input-error" role="alert">
@@ -99,10 +105,7 @@ export function Workspace() {
         </div>
       </form>
 
-      <div className="output" ref={output} aria-live="polite" aria-busy={loading}>
-        {state.status === "idle" && (
-          <p className="placeholder">Здесь появятся резюме и задачи. У каждой задачи можно посмотреть, откуда она взялась.</p>
-        )}
+      <div className="card output" ref={output} aria-live="polite" aria-busy={loading} hidden={state.status === "idle"}>
         {state.status === "loading" && <Loading />}
         {state.status === "error" && (
           <div className="failure" role="alert">
@@ -121,7 +124,7 @@ export function Workspace() {
             <Result
               meeting={state.meeting}
               active={active}
-              canShowSource={(task: Task) => findQuote(text, task.quote) !== null}
+              sources={sources}
               onToggleSource={(index) => setActive(active === index ? null : index)}
             />
           </>

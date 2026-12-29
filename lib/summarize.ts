@@ -1,9 +1,9 @@
-import Anthropic from "@anthropic-ai/sdk";
-import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
+import OpenAI from "openai";
+import { zodTextFormat } from "openai/helpers/zod";
 import { meetingSchema, type Meeting } from "./meeting";
 import { findQuote } from "./quote";
 
-const MODEL = "claude-opus-5-6";
+const MODEL = "gpt-6.3-astra";
 
 const SYSTEM = `Ты готовишь итоги рабочих встреч. На входе — расшифровка разговора в теге <transcript>. На выходе — краткое резюме и список задач.
 
@@ -23,33 +23,32 @@ export class SummarizeError extends Error {
 }
 
 export async function summarize(transcript: string, signal?: AbortSignal): Promise<Meeting> {
-  // Ключ берётся из ANTHROPIC_API_KEY. SDK сам повторяет запрос при временных сбоях.
-  const client = new Anthropic({ timeout: 90_000, maxRetries: 1 });
-
-  const response = await client.beta.messages
-    .create(
+  let response: OpenAI.Responses.Response;
+  try {
+    // Ключ берётся из OPENAI_API_KEY. SDK сам повторяет запрос при временных сбоях.
+    const client = new OpenAI({ timeout: 90_000, maxRetries: 1 });
+    response = await client.responses.create(
       {
         model: MODEL,
-        max_tokens: 16_000,
-        system: SYSTEM,
-        messages: [{ role: "user", content: `<transcript>\n${transcript}\n</transcript>` }],
-        output_config: { effort: "medium", format: betaZodOutputFormat(meetingSchema) },
-        // Если модель ошибочно откажется от безобидного текста, API сам передаст его другой модели.
-        betas: ["server-side-fallback-2026-07-01"],
-        fallbacks: "default",
+        instructions: SYSTEM,
+        input: `<transcript>\n${transcript}\n</transcript>`,
+        text: { format: zodTextFormat(meetingSchema, "meeting") },
+        reasoning: { effort: "medium" },
+        max_output_tokens: 16_000,
+        store: false, // не сохранять текст встречи в истории ответов OpenAI
       },
       { signal },
-    )
-    .catch((error: unknown) => {
-      throw toUserError(error);
-    });
+    );
+  } catch (error) {
+    throw toUserError(error);
+  }
 
-  if (response.stop_reason === "refusal") {
+  if (isRefusal(response)) {
     throw new SummarizeError("Модель отказалась обрабатывать этот текст. Проверьте его содержание.", 422);
   }
-  const result = response.stop_reason === "end_turn" ? readResult(response.content) : null;
+  const result = response.status === "completed" ? readResult(response.output_text) : null;
   if (!result) {
-    console.error("Неполный ответ модели:", response.stop_reason);
+    console.error("Неполный ответ модели:", response.status, response.incomplete_details);
     throw new SummarizeError("Не удалось составить итоги. Попробуйте ещё раз.", 502);
   }
   if (!result.isMeeting) {
@@ -68,9 +67,11 @@ export async function summarize(transcript: string, signal?: AbortSignal): Promi
   };
 }
 
-/** Проверяет ответ по схеме. Если отвечала запасная модель, её ответ идёт последним. */
-function readResult(content: Anthropic.Beta.BetaContentBlock[]) {
-  const text = content.findLast((block) => block.type === "text")?.text ?? "";
+function isRefusal({ output }: OpenAI.Responses.Response): boolean {
+  return output.some((item) => item.type === "message" && item.content.some((part) => part.type === "refusal"));
+}
+
+function readResult(text: string) {
   try {
     return meetingSchema.parse(JSON.parse(text));
   } catch {
@@ -80,10 +81,12 @@ function readResult(content: Anthropic.Beta.BetaContentBlock[]) {
 
 function toUserError(error: unknown): SummarizeError {
   console.error("Ошибка запроса к модели:", error);
-  if (error instanceof Anthropic.APIConnectionTimeoutError) {
+  if (error instanceof OpenAI.APIConnectionTimeoutError) {
     return new SummarizeError("Модель отвечает слишком долго. Попробуйте ещё раз.", 504);
   }
-  if (error instanceof Anthropic.RateLimitError || (error instanceof Anthropic.APIError && error.status === 529)) {
+  // Код insufficient_quota означает, что закончились деньги на счёте: ждать минуту бесполезно.
+  const overloaded = error instanceof OpenAI.RateLimitError && error.code !== "insufficient_quota";
+  if (overloaded || (error instanceof OpenAI.APIError && error.status === 503)) {
     return new SummarizeError("Сервис сейчас перегружен. Подождите минуту и повторите.", 503);
   }
   return new SummarizeError("Не удалось обработать текст. Попробуйте ещё раз.", 502);

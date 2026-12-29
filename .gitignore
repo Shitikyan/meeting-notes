@@ -44,4 +44,3 @@ next-env.d.ts
 
 # создаётся автоматически командой next dev
 AGENTS.md
-CLAUDE.md
