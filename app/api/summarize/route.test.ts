@@ -110,7 +110,7 @@ test.each([
 test("ограничивает число запросов с одного адреса", async () => {
   reply = answer({ isMeeting: true, summary: "Обсудили планы.", tasks: [] });
   const statuses = [];
-  for (let i = 0; i < 16; i++) statuses.push((await post({ transcript }, "10.9.9.9")).status);
-  expect(statuses.slice(0, 15).every((status) => status === 200)).toBe(true);
-  expect(statuses[15]).toBe(429);
+  for (let i = 0; i < 31; i++) statuses.push((await post({ transcript }, "10.9.9.9")).status);
+  expect(statuses.slice(0, 30).every((status) => status === 200)).toBe(true);
+  expect(statuses[30]).toBe(429);
 });

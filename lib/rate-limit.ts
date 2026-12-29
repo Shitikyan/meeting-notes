@@ -3,7 +3,7 @@
  * Счётчик живёт в памяти одного экземпляра сервера: для демо достаточно, для продакшена нужен Redis.
  */
 const WINDOW_MS = 10 * 60_000;
-const MAX_REQUESTS = 15;
+const MAX_REQUESTS = 30;
 
 const requests = new Map<string, number[]>();
 
