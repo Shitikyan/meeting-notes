@@ -1,25 +1,26 @@
-"use client";
-
-import { useState } from "react";
 import type { Meeting } from "@/lib/meeting";
+import { CopyButton } from "./CopyButton";
 
 type Props = {
   meeting: Meeting;
-  /** Номер задачи, источник которой сейчас выделен в тексте. */
-  active: number | null;
-  /** Места в тексте, откуда взяты задачи. */
-  sources: ([number, number] | null)[];
-  onToggleSource: (index: number) => void;
+  /** Связь задач с текстом встречи. На отдельной странице текста нет, там показываем саму цитату. */
+  source?: {
+    /** Номер задачи, источник которой сейчас выделен в тексте. */
+    active: number | null;
+    /** Места в тексте, откуда взяты задачи. */
+    ranges: ([number, number] | null)[];
+    onToggle: (index: number) => void;
+  };
 };
 
-export function Result({ meeting, active, sources, onToggleSource }: Props) {
+export function Result({ meeting, source }: Props) {
   const { summary, tasks } = meeting;
   return (
     <>
       <section>
         <div className="section-head">
           <h2>Резюме</h2>
-          <CopyButton text={toPlainText(meeting)} />
+          <CopyButton text={toPlainText(meeting)}>Скопировать итоги</CopyButton>
         </div>
         <p className="summary">{summary}</p>
       </section>
@@ -33,7 +34,7 @@ export function Result({ meeting, active, sources, onToggleSource }: Props) {
         ) : (
           <ol className="tasks">
             {tasks.map((task, index) => (
-              <li key={index} className="task" data-active={active === index ? "" : undefined}>
+              <li key={index} className="task" data-active={source?.active === index ? "" : undefined}>
                 <p className="task-title">{task.title}</p>
                 {(task.owner || task.deadline) && (
                   <dl className="task-facts">
@@ -51,16 +52,17 @@ export function Result({ meeting, active, sources, onToggleSource }: Props) {
                     )}
                   </dl>
                 )}
-                {sources[index] && (
+                {source?.ranges[index] && (
                   <button
                     type="button"
                     className="link source"
-                    aria-pressed={active === index}
-                    onClick={() => onToggleSource(index)}
+                    aria-pressed={source.active === index}
+                    onClick={() => source.onToggle(index)}
                   >
-                    {active === index ? "Убрать выделение" : "Показать в тексте"}
+                    {source.active === index ? "Убрать выделение" : "Показать в тексте"}
                   </button>
                 )}
+                {!source && task.quote && <p className="quote">Из разговора: «{task.quote}»</p>}
               </li>
             ))}
           </ol>
@@ -70,28 +72,10 @@ export function Result({ meeting, active, sources, onToggleSource }: Props) {
   );
 }
 
-function CopyButton({ text }: { text: string }) {
-  const [label, setLabel] = useState("Скопировать итоги");
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(text);
-      setLabel("Скопировано");
-    } catch {
-      setLabel("Не удалось скопировать");
-    }
-    setTimeout(() => setLabel("Скопировать итоги"), 2000);
-  }
-  return (
-    <button type="button" className="copy" onClick={copy} aria-live="polite">
-      {label}
-    </button>
-  );
-}
-
-function toPlainText({ summary, tasks }: Meeting): string {
-  const lines = tasks.map(({ title, owner, deadline }) => {
-    const task = owner ? `${owner} — ${title[0].toLowerCase()}${title.slice(1)}` : title;
-    return `• ${task}${deadline ? ` (срок: ${deadline})` : ""}`;
+function toPlainText({ title, summary, tasks }: Meeting): string {
+  const lines = tasks.map((task) => {
+    const what = task.owner ? `${task.owner} — ${task.title[0].toLowerCase()}${task.title.slice(1)}` : task.title;
+    return `• ${what}${task.deadline ? ` (срок: ${task.deadline})` : ""}`;
   });
-  return ["Резюме встречи", summary, "", "Задачи", ...(lines.length ? lines : ["Задачи не обсуждали."])].join("\n");
+  return [title, "", summary, "", "Задачи", ...(lines.length ? lines : ["Задачи не обсуждали."])].join("\n");
 }

@@ -15,6 +15,7 @@ export const taskSchema = z.object({
 });
 
 export const meetingSchema = z.object({
+  title: z.string().describe("Название встречи по её главной теме, 2–5 слов, без слова «встреча» и без точки"),
   summary: z
     .string()
     .describe("Краткое резюме, 1–3 коротких предложения. Пустая строка, только если текст — случайный набор букв и цифр"),
@@ -22,7 +23,7 @@ export const meetingSchema = z.object({
 });
 
 export type Task = z.infer<typeof taskSchema>;
-export type Meeting = { summary: string; tasks: Task[] };
+export type Meeting = z.infer<typeof meetingSchema>;
 export type ApiError = { error: string };
 
 /** Возвращает сообщение для пользователя, если текст отправлять нельзя, иначе null. */

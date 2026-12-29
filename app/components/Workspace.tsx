@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { checkTranscript, type ApiError, type Meeting, type Task } from "@/lib/meeting";
 import { findQuote } from "@/lib/quote";
+import { toLink } from "@/lib/share";
 import { EXAMPLES } from "./examples";
 import { Result } from "./Result";
 import { TranscriptField } from "./TranscriptField";
@@ -12,7 +13,7 @@ type State =
   | { status: "idle" }
   | { status: "loading" }
   | { status: "error"; message: string }
-  | { status: "done"; meeting: Meeting; source: string };
+  | { status: "done"; meeting: Meeting; link: string; source: string };
 
 const NO_TASKS: Task[] = [];
 const CLIENT_TIMEOUT_MS = 200_000;
@@ -59,7 +60,7 @@ export function Workspace() {
     setState({ status: "loading" });
     try {
       const meeting = await requestSummary(text, controller.signal);
-      setState({ status: "done", meeting, source: text });
+      setState({ status: "done", meeting, link: await toLink(meeting), source: text });
     } catch (error) {
       if (controller.signal.aborted) setState({ status: "idle" });
       else setState({ status: "error", message: error instanceof Error ? error.message : String(error) });
@@ -134,11 +135,19 @@ export function Workspace() {
             {state.source !== text && (
               <p className="stale">Вы изменили текст. Чтобы обновить итоги, составьте их ещё раз.</p>
             )}
+            <div className="meeting-name">
+              <h2>{state.meeting.title}</h2>
+              <a className="open" href={state.link} target="_blank" rel="noopener">
+                Открыть страницу итогов ↗
+              </a>
+            </div>
             <Result
               meeting={state.meeting}
-              active={active}
-              sources={sources}
-              onToggleSource={(index) => setActive(active === index ? null : index)}
+              source={{
+                active,
+                ranges: sources,
+                onToggle: (index) => setActive(active === index ? null : index),
+              }}
             />
           </>
         )}

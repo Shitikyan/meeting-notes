@@ -54,7 +54,9 @@ const failure = (status: number, code: string) => ({ status, body: { error: { me
 const transcript = "Договорились выпустить первую версию в пятницу. Аня подготовит макет, Борис проверит форму.";
 
 test("возвращает резюме и задачи, а выдуманную цитату убирает", async () => {
-  reply = answer({    summary: "Первая версия выйдет в пятницу.",
+  reply = answer({
+    title: "Первая версия",
+    summary: "Первая версия выйдет в пятницу.",
     tasks: [
       { title: "Подготовить макет", owner: "Аня", deadline: null, quote: "Аня подготовит макет" },
       { title: "Проверить форму", owner: " ", deadline: null, quote: "этого в тексте нет" },
@@ -63,6 +65,7 @@ test("возвращает резюме и задачи, а выдуманную
   const response = await post({ transcript });
   expect(response.status).toBe(200);
   expect(await response.json()).toEqual({
+    title: "Первая версия",
     summary: "Первая версия выйдет в пятницу.",
     tasks: [
       { title: "Подготовить макет", owner: "Аня", deadline: null, quote: "Аня подготовит макет" },
@@ -82,6 +85,7 @@ test("не обращается к модели, если текст пусто�
 
 test("из склеенной цитаты берёт самую длинную настоящую фразу", async () => {
   reply = answer({
+    title: "Макет",
     summary: "Аня готовит макет.",
     tasks: [{ title: "Подготовить макет", owner: "Аня", deadline: null, quote: "Марина: Хорошо… Аня подготовит макет" }],
   });
@@ -90,7 +94,7 @@ test("из склеенной цитаты берёт самую длинную 
 });
 
 test("объясняет, если в тексте нет встречи", async () => {
-  reply = answer({ summary: "", tasks: [] });
+  reply = answer({ title: "", summary: "", tasks: [] });
   const response = await post({ transcript: "asdf qwer" });
   expect(response.status).toBe(422);
   expect((await response.json()).error).toContain("не нашлось разговора");
@@ -115,7 +119,7 @@ test.each([
 });
 
 test("ограничивает число запросов с одного адреса", async () => {
-  reply = answer({ summary: "Обсудили планы.", tasks: [] });
+  reply = answer({ title: "", summary: "Обсудили планы.", tasks: [] });
   const statuses = [];
   for (let i = 0; i < 31; i++) statuses.push((await post({ transcript }, "10.9.9.9")).status);
   expect(statuses.slice(0, 30).every((status) => status === 200)).toBe(true);

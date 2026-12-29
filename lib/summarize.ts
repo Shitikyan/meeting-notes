@@ -70,6 +70,7 @@ export async function summarize(transcript: string, signal?: AbortSignal): Promi
   }
 
   return {
+    title: result.title.trim() || "Итоги встречи",
     summary: result.summary.trim(),
     tasks: result.tasks.map((task) => ({
       title: task.title.trim(),
