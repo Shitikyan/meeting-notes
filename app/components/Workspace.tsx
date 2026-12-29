@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { checkTranscript, type ApiError, type Meeting, type Task } from "@/lib/meeting";
 import { findQuote } from "@/lib/quote";
-import { EXAMPLE } from "./example";
+import { EXAMPLES } from "./examples";
 import { Result } from "./Result";
 import { TranscriptField } from "./TranscriptField";
 import { Wave } from "./Wave";
@@ -41,6 +41,12 @@ export function Workspace() {
     setInputError(null);
   }
 
+  function showExample(value: string) {
+    edit(value);
+    setActive(null);
+    setState({ status: "idle" });
+  }
+
   async function submit() {
     if (loading) return;
     const problem = checkTranscript(text);
@@ -72,13 +78,20 @@ export function Workspace() {
       >
         <div className="section-head">
           <label htmlFor="transcript">Текст встречи</label>
-          {text ? (
-            <span className="hint">Символов: {text.length.toLocaleString("ru-RU")}</span>
-          ) : (
-            <button type="button" className="link" onClick={() => edit(EXAMPLE)}>
-              Вставить пример
+          <span className="hint">Символов: {text.length.toLocaleString("ru-RU")}</span>
+        </div>
+        <div className="examples" role="group" aria-label="Примеры текста">
+          {EXAMPLES.map((example) => (
+            <button
+              key={example.name}
+              type="button"
+              aria-pressed={text === example.text}
+              disabled={loading}
+              onClick={() => showExample(example.text)}
+            >
+              {example.name}
             </button>
-          )}
+          ))}
         </div>
         <Wave text={text} sources={sources} active={highlight} playing={loading} />
         <TranscriptField

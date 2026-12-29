@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { EXAMPLE } from "@/app/components/example";
+import { EXAMPLES } from "@/app/components/examples";
 import type { Meeting } from "@/lib/meeting";
 import { summarize } from "@/lib/summarize";
 
@@ -71,14 +71,31 @@ describe.skipIf(!process.env.QUALITY)("качество итогов", { timeout
     await expect(summarize("фывапролд йцукен 12345 ячсмить")).rejects.toThrow("не нашлось разговора");
   });
 
-  test("пример со страницы", async () => {
-    const meeting = await run(EXAMPLE);
+  test("пример «Встреча с задачами»", async () => {
+    const meeting = await run(EXAMPLES[0].text);
     const owners = meeting.tasks.map((task) => task.owner);
     expect(owners.filter(Boolean).sort()).toEqual(["Аня", "Борис", "Марина"]);
     expect(owners).toContain(null); // за инструкцию никто не взялся
     expect(meeting.tasks.find((task) => task.owner === "Борис")?.deadline).toMatch(/сред/i);
     expect(meeting.tasks.find((task) => task.owner === "Аня")?.deadline).toBeNull();
     expect(meeting.tasks.map((task) => task.title).join()).not.toMatch(/тёмн|темн/i);
+  });
+
+  test("пример «Без имён и сроков»", async () => {
+    const meeting = await run(EXAMPLES[1].text);
+    expect(facts(meeting)).toEqual([
+      ["Аня", null],
+      ["Борис", null],
+      [null, null],
+    ]);
+  });
+
+  test("пример «Без задач»", async () => {
+    expect((await run(EXAMPLES[2].text)).tasks).toEqual([]);
+  });
+
+  test("пример «С ошибкой»", async () => {
+    await expect(summarize(EXAMPLES[3].text)).rejects.toThrow("не нашлось разговора");
   });
 });
 
