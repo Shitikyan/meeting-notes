@@ -81,7 +81,7 @@ describe.skipIf(!process.env.QUALITY)("качество итогов", { timeout
     expect(meeting.tasks.map((task) => task.title).join()).not.toMatch(/тёмн|темн/i);
   });
 
-  test("пример «Без имён и сроков»", async () => {
+  test("пример «Без сроков»", async () => {
     const meeting = await run(EXAMPLES[1].text);
     expect(facts(meeting)).toEqual([
       ["Аня", null],
