@@ -11,12 +11,13 @@ export const taskSchema = z.object({
     .string()
     .nullable()
     .describe("Срок именно этой задачи, словами из разговора. null, если его не назвали"),
-  quote: z.string().describe("Дословный фрагмент расшифровки, из которого взята задача"),
+  quote: z.string().describe("Одна фраза из расшифровки, где человек берёт задачу или её поручают. Копируй дословно и подряд: не склеивай разные фразы и не ставь многоточий"),
 });
 
 export const meetingSchema = z.object({
-  isMeeting: z.boolean().describe("false, если в тексте нет содержания встречи: случайные символы, пустая болтовня"),
-  summary: z.string().describe("Краткое резюме встречи, 1–4 предложения. Пустая строка, если isMeeting = false"),
+  summary: z
+    .string()
+    .describe("Краткое резюме, 1–4 предложения. Пустая строка, только если текст — случайный набор букв и цифр"),
   tasks: z.array(taskSchema),
 });
 

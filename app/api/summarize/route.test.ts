@@ -3,7 +3,7 @@ import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { MAX_CHARS } from "@/lib/meeting";
 import { POST } from "./route";
 
-/** Вместо OpenAI отвечает локальный сервер, поэтому настоящий SDK проверяется без ключа и расходов. */
+/** Вместо модели отвечает локальный сервер, поэтому настоящий SDK проверяется без ключа и расходов. */
 let server: Server;
 let reply: { status: number; body: unknown };
 let sent: { input: string; store: boolean }[] = [];
@@ -21,8 +21,8 @@ beforeAll(async () => {
   });
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
   const { port } = server.address() as { port: number };
-  vi.stubEnv("OPENAI_BASE_URL", `http://127.0.0.1:${port}`);
-  vi.stubEnv("OPENAI_API_KEY", "test");
+  vi.stubEnv("AI_GATEWAY_URL", `http://127.0.0.1:${port}`);
+  vi.stubEnv("AI_GATEWAY_API_KEY", "test");
 });
 afterAll(() => void server.close());
 beforeEach(() => void (sent = []));
@@ -54,9 +54,7 @@ const failure = (status: number, code: string) => ({ status, body: { error: { me
 const transcript = "Договорились выпустить первую версию в пятницу. Аня подготовит макет, Борис проверит форму.";
 
 test("возвращает резюме и задачи, а выдуманную цитату убирает", async () => {
-  reply = answer({
-    isMeeting: true,
-    summary: "Первая версия выйдет в пятницу.",
+  reply = answer({    summary: "Первая версия выйдет в пятницу.",
     tasks: [
       { title: "Подготовить макет", owner: "Аня", deadline: null, quote: "Аня подготовит макет" },
       { title: "Проверить форму", owner: " ", deadline: null, quote: "этого в тексте нет" },
@@ -82,8 +80,17 @@ test("не обращается к модели, если текст пусто�
   expect(sent).toHaveLength(0);
 });
 
+test("из склеенной цитаты берёт самую длинную настоящую фразу", async () => {
+  reply = answer({
+    summary: "Аня готовит макет.",
+    tasks: [{ title: "Подготовить макет", owner: "Аня", deadline: null, quote: "Марина: Хорошо… Аня подготовит макет" }],
+  });
+  const { tasks } = await (await post({ transcript })).json();
+  expect(tasks[0].quote).toBe("Аня подготовит макет");
+});
+
 test("объясняет, если в тексте нет встречи", async () => {
-  reply = answer({ isMeeting: false, summary: "", tasks: [] });
+  reply = answer({ summary: "", tasks: [] });
   const response = await post({ transcript: "asdf qwer" });
   expect(response.status).toBe(422);
   expect((await response.json()).error).toContain("не нашлось разговора");
@@ -108,7 +115,7 @@ test.each([
 });
 
 test("ограничивает число запросов с одного адреса", async () => {
-  reply = answer({ isMeeting: true, summary: "Обсудили планы.", tasks: [] });
+  reply = answer({ summary: "Обсудили планы.", tasks: [] });
   const statuses = [];
   for (let i = 0; i < 31; i++) statuses.push((await post({ transcript }, "10.9.9.9")).status);
   expect(statuses.slice(0, 30).every((status) => status === 200)).toBe(true);

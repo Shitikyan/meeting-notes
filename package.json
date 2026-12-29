@@ -8,10 +8,10 @@
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test:quality": "QUALITY=1 node --env-file=.env.local node_modules/vitest/vitest.mjs run quality"
   },
   "dependencies": {
-    "@vercel/oidc": "^6.0.8",
     "next": "16.5.3",
     "openai": "^7.82.1",
     "react": "19.3.1",
