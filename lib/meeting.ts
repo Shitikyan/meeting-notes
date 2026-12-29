@@ -17,7 +17,7 @@ export const taskSchema = z.object({
 export const meetingSchema = z.object({
   summary: z
     .string()
-    .describe("Краткое резюме, 1–4 предложения. Пустая строка, только если текст — случайный набор букв и цифр"),
+    .describe("Краткое резюме, 1–3 коротких предложения. Пустая строка, только если текст — случайный набор букв и цифр"),
   tasks: z.array(taskSchema),
 });
 
